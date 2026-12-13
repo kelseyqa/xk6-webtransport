@@ -1,89 +1,81 @@
 package wt
 
 import (
-	"errors"
+	"fmt"
 
-	"go.k6.io/k6/js/modules"
-	"go.k6.io/k6/metrics"
+	"go.k6.io/k6/v2/js/modules"
+	"go.k6.io/k6/v2/metrics"
 )
 
-type WTMetrics struct {
-	StreamsWriteCount *metrics.Metric
-	StreamsWriteBytes *metrics.Metric
-	StreamsWriteSize  *metrics.Metric
+type wtMetrics struct {
+	sessions        *metrics.Metric
+	connecting      *metrics.Metric
+	sessionDuration *metrics.Metric
+	errorsTotal     *metrics.Metric
 
-	StreamsReadCount *metrics.Metric
-	StreamsReadBytes *metrics.Metric
-	StreamsReadSize  *metrics.Metric
+	streamWriteCount    *metrics.Metric
+	streamWriteBytes    *metrics.Metric
+	streamWriteSize     *metrics.Metric
+	streamWriteDuration *metrics.Metric
 
-	StreamsTotal *metrics.Metric
+	streamReadCount    *metrics.Metric
+	streamReadBytes    *metrics.Metric
+	streamReadSize     *metrics.Metric
+	streamReadDuration *metrics.Metric
 
-	DatagramsSentCount *metrics.Metric
-	DatagramsSentBytes *metrics.Metric
+	streamsTotal  *metrics.Metric
+	streamsActive *metrics.Metric
 
-	DatagramsRecvCount *metrics.Metric
-	DatagramsRecvBytes *metrics.Metric
+	datagramsSentCount *metrics.Metric
+	datagramsSentBytes *metrics.Metric
+	datagramsSentSize  *metrics.Metric
+
+	datagramsRecvCount *metrics.Metric
+	datagramsRecvBytes *metrics.Metric
+	datagramsRecvSize  *metrics.Metric
 }
 
-func registerMetrics(vu modules.VU) (WTMetrics, error) {
-	var err error
+func registerMetrics(vu modules.VU) (wtMetrics, error) {
 	registry := vu.InitEnv().Registry
-	wtMetrics := WTMetrics{}
 
-	if wtMetrics.StreamsWriteCount, err = registry.NewMetric(
-		"webtransport_write_count", metrics.Counter); err != nil {
-		return wtMetrics, errors.Unwrap(err)
+	var m wtMetrics
+
+	definitions := []struct {
+		dst       **metrics.Metric
+		name      string
+		typ       metrics.MetricType
+		valueType metrics.ValueType
+	}{
+		{&m.sessions, "webtransport_sessions", metrics.Counter, metrics.Default},
+		{&m.connecting, "webtransport_connecting", metrics.Trend, metrics.Time},
+		{&m.sessionDuration, "webtransport_session_duration", metrics.Trend, metrics.Time},
+		{&m.errorsTotal, "webtransport_errors", metrics.Counter, metrics.Default},
+		{&m.streamWriteCount, "webtransport_write_count", metrics.Counter, metrics.Default},
+		{&m.streamWriteBytes, "webtransport_write_bytes", metrics.Counter, metrics.Data},
+		{&m.streamWriteSize, "webtransport_write_size", metrics.Trend, metrics.Data},
+		{&m.streamWriteDuration, "webtransport_write_duration", metrics.Trend, metrics.Time},
+		{&m.streamReadCount, "webtransport_read_count", metrics.Counter, metrics.Default},
+		{&m.streamReadBytes, "webtransport_read_bytes", metrics.Counter, metrics.Data},
+		{&m.streamReadSize, "webtransport_read_size", metrics.Trend, metrics.Data},
+		{&m.streamReadDuration, "webtransport_read_duration", metrics.Trend, metrics.Time},
+		{&m.streamsTotal, "webtransport_streams_total", metrics.Counter, metrics.Default},
+		{&m.streamsActive, "webtransport_streams_active", metrics.Gauge, metrics.Default},
+		{&m.datagramsSentCount, "webtransport_datagrams_sent_count", metrics.Counter, metrics.Default},
+		{&m.datagramsSentBytes, "webtransport_datagrams_sent_bytes", metrics.Counter, metrics.Data},
+		{&m.datagramsSentSize, "webtransport_datagrams_sent_size", metrics.Trend, metrics.Data},
+		{&m.datagramsRecvCount, "webtransport_datagrams_received_count", metrics.Counter, metrics.Default},
+		{&m.datagramsRecvBytes, "webtransport_datagrams_received_bytes", metrics.Counter, metrics.Data},
+		{&m.datagramsRecvSize, "webtransport_datagrams_received_size", metrics.Trend, metrics.Data},
 	}
 
-	if wtMetrics.StreamsWriteBytes, err = registry.NewMetric(
-		"webtransport_write_bytes", metrics.Counter, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
+	for _, d := range definitions {
+		metric, err := registry.NewMetric(d.name, d.typ, d.valueType)
+		if err != nil {
+			return m, fmt.Errorf("register metric %s: %w", d.name, err)
+		}
+
+		*d.dst = metric
 	}
 
-	if wtMetrics.StreamsWriteSize, err = registry.NewMetric(
-		"webtransport_write_size", metrics.Trend, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.StreamsReadCount, err = registry.NewMetric(
-		"webtransport_read_count", metrics.Counter); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.StreamsReadBytes, err = registry.NewMetric(
-		"webtransport_read_bytes", metrics.Counter, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.StreamsReadSize, err = registry.NewMetric(
-		"webtransport_read_size", metrics.Trend, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.StreamsTotal, err = registry.NewMetric(
-		"webtransport_streams_total", metrics.Counter); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.DatagramsSentCount, err = registry.NewMetric(
-		"webtransport_datagrams_sent_count", metrics.Counter); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.DatagramsSentBytes, err = registry.NewMetric(
-		"webtransport_datagrams_sent_bytes", metrics.Counter, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.DatagramsRecvCount, err = registry.NewMetric(
-		"webtransport_datagrams_received_count", metrics.Counter); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	if wtMetrics.DatagramsRecvBytes, err = registry.NewMetric(
-		"webtransport_datagrams_received_bytes", metrics.Counter, metrics.Data); err != nil {
-		return wtMetrics, errors.Unwrap(err)
-	}
-
-	return wtMetrics, err
+	return m, nil
 }
