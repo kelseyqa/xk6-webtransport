@@ -1,77 +1,49 @@
 package wt
 
-import (
-	"log"
-	"time"
+import "context"
 
-	"go.k6.io/k6/metrics"
-)
+func (c *Connection) SendDatagram(p []byte) error {
+	if c.session == nil {
+		return errNotConnected
+	}
 
-func (c *Connection) SendDatagram(p []byte) {
-	err := c.Session.SendDatagram(p)
-	defer c.logSendDatagramMetrics(len(p))
+	if err := c.session.SendDatagram(p); err != nil {
+		c.pushError("datagram", err)
+
+		return err
+	}
+
+	c.pushMetrics(
+		metricValue{c.metrics.datagramsSentCount, 1},
+		metricValue{c.metrics.datagramsSentBytes, float64(len(p))},
+		metricValue{c.metrics.datagramsSentSize, float64(len(p))},
+		c.dataSent(len(p)),
+	)
+
+	return nil
+}
+
+func (c *Connection) ReceiveDatagram() ([]byte, error) {
+	if c.session == nil {
+		return nil, errNotConnected
+	}
+
+	ctx, cancel := context.WithTimeout(c.vu.Context(), ioTimeout)
+	defer cancel()
+
+	p, err := c.session.ReceiveDatagram(ctx)
 	if err != nil {
-		log.Println("SendDatagram error:", err.Error())
-	}
-}
+		c.pushError("datagram", err)
 
-func (c *Connection) ReceiveDatagram() []byte {
-	p, err := c.Session.ReceiveDatagram(c.Session.Context())
-	if err != nil {
-		log.Println("ReceiveDatagram error:", err.Error())
-	}
-	defer c.logRecvDatagramMetrics(len(p))
-	return p
-}
-
-func (c *Connection) logSendDatagramMetrics(n int) {
-	state := c.vu.State()
-	ctx := c.vu.Context()
-	if state == nil || ctx == nil {
-		return
+		return nil, err
 	}
 
-	now := time.Now()
+	c.pushMetrics(
+		metricValue{c.metrics.datagramsRecvCount, 1},
+		metricValue{c.metrics.datagramsRecvBytes, float64(len(p))},
+		metricValue{c.metrics.datagramsRecvSize, float64(len(p))},
+		c.dataReceived(len(p)),
+	)
 
-	metrics.PushIfNotDone(ctx, state.Samples, metrics.ConnectedSamples{
-		Samples: []metrics.Sample{
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.DatagramsSentCount},
-				Value:      1,
-			},
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.DatagramsSentBytes},
-				Value:      float64(n),
-			},
-		},
-		Time: now,
-	})
-}
-
-func (c *Connection) logRecvDatagramMetrics(n int) {
-	state := c.vu.State()
-	ctx := c.vu.Context()
-	if state == nil || ctx == nil {
-		return
-	}
-
-	now := time.Now()
-
-	metrics.PushIfNotDone(ctx, state.Samples, metrics.ConnectedSamples{
-		Samples: []metrics.Sample{
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.DatagramsRecvCount},
-				Value:      1,
-			},
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.DatagramsRecvBytes},
-				Value:      float64(n),
-			},
-		},
-		Time: now,
-	})
+	return p, nil
 }

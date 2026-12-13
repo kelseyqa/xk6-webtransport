@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Keep built k6 bundle in dist/
+dist/
+dist/**
+
+# Logs & OS/editor artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
