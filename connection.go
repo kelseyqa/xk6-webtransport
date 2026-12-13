@@ -2,8 +2,8 @@ package wt
 
 import (
 	"context"
-	"time"
 	"crypto/tls"
+	"time"
 
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/webtransport-go"
