@@ -1,0 +1,15 @@
+{
+  "name": "xk6-webtransport-weighted-ramping-ts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=neutral --format=esm --outfile=dist/weighted_ramping.js --external:k6 --external:k6/*",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@kelseyqa/xk6-webtransport-types": "^0.3.0",
+    "@types/k6": "^2.4.1",
+    "esbuild": "^0.24.0",
+    "typescript": "^7.0.2"
+  }
+}
