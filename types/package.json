@@ -1,0 +1,13 @@
+{
+  "name": "@kelseyqa/xk6-webtransport-types",
+  "version": "0.3.0",
+  "description": "TypeScript types for xk6-webtransport",
+  "types": "index.d.ts",
+  "files": ["index.d.ts"],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelseyqa/xk6-webtransport.git",
+    "directory": "types"
+  }
+}
