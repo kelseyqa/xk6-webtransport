@@ -1,53 +1,123 @@
 package wt
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"log"
+	"time"
+
+	"github.com/quic-go/webtransport-go"
 )
 
-func (c *Connection) OpenStream() int64 {
-	str, err := c.Session.OpenStream()
-	if err != nil {
-		log.Println("Stream error:", err.Error())
+func (c *Connection) OpenStream() (int64, error) {
+	if c.session == nil {
+		return 0, errNotConnected
 	}
-	c.activeStream = str
-	c.streams[int64(str.StreamID())] = str
 
-	return int64(str.StreamID())
+	str, err := c.session.OpenStream()
+	if err != nil {
+		return 0, err
+	}
+
+	id := int64(str.StreamID())
+	c.activeStream = str
+	c.streams[id] = str
+
+	c.pushMetrics(
+		metricValue{c.metrics.streamsTotal, 1},
+		metricValue{c.metrics.streamsActive, float64(len(c.streams))},
+	)
+
+	return id, nil
 }
 
-func (c *Connection) CloseStream() {
-	if c.activeStream != nil {
-		err := c.activeStream.Close()
-		if err != nil {
-			fmt.Printf("Encountered error while closing stream: %v\n", err.Error())
-			return
-		}
-		delete(c.streams, int64(c.activeStream.StreamID()))
+// CloseStream closes the active stream in both directions and forgets it.
+// Use CloseWrite to close only the send side and keep reading.
+func (c *Connection) CloseStream() error {
+	if c.activeStream == nil {
+		return nil
+	}
+
+	return c.closeAndForget(int64(c.activeStream.StreamID()), c.activeStream)
+}
+
+func (c *Connection) CloseStreamByID(id int64) error {
+	s, ok := c.streams[id]
+	if !ok {
+		return errUnknownStream(id)
+	}
+
+	return c.closeAndForget(id, s)
+}
+
+func (c *Connection) CloseAllStreams() error {
+	errs := make([]error, 0, len(c.streams))
+	for id, s := range c.streams {
+		errs = append(errs, c.closeAndForget(id, s))
+	}
+
+	return errors.Join(errs...)
+}
+
+func (c *Connection) SetActiveStream(id int64) error {
+	s, ok := c.streams[id]
+	if !ok {
+		return errUnknownStream(id)
+	}
+
+	c.activeStream = s
+
+	return nil
+}
+
+func (c *Connection) closeAndForget(id int64, s *webtransport.Stream) error {
+	err := s.Close()
+	s.CancelRead(0)
+
+	delete(c.streams, id)
+
+	if c.activeStream == s {
 		c.activeStream = nil
 	}
+
+	c.pushMetrics(metricValue{c.metrics.streamsActive, float64(len(c.streams))})
+
+	return err
 }
 
-func (c *Connection) CloseStreamById(id int64) {
-	if c.streams[id] != nil {
-		err := c.streams[id].Close()
-		if err != nil {
-			fmt.Printf("Encountered error closing stream id %d, %v\n", id, err)
-			return
-		}
-		delete(c.streams, id)
-		if c.activeStream != nil && int64(c.activeStream.StreamID()) == id {
-			c.activeStream = nil
-		}
+func errUnknownStream(id int64) error {
+	return fmt.Errorf("webtransport: unknown stream %d", id)
+}
+
+func (c *Connection) beginRead() (stop func(), err error) {
+	if c.activeStream == nil {
+		return nil, errNoActiveStream
 	}
+
+	return c.bound(c.activeStream.SetReadDeadline)
 }
 
-func (c *Connection) CloseAllStreams() {
-	for id := range c.streams {
-		c.CloseStreamById(id)
+func (c *Connection) beginWrite() (stop func(), err error) {
+	if c.activeStream == nil {
+		return nil, errNoActiveStream
 	}
+
+	return c.bound(c.activeStream.SetWriteDeadline)
 }
 
-func (c *Connection) SetActiveStream(id int64) {
-	c.activeStream = c.streams[id]
+// bound limits a blocking stream operation by ioTimeout and by the VU context,
+// so it cannot outlive the iteration or block forever.
+func (c *Connection) bound(setDeadline func(time.Time) error) (stop func(), err error) {
+	if err := setDeadline(time.Now().Add(ioTimeout)); err != nil {
+		return nil, err
+	}
+
+	ctx := c.vu.Context()
+	if ctx == nil {
+		return func() {}, nil
+	}
+
+	cancel := context.AfterFunc(ctx, func() { _ = setDeadline(time.Now()) })
+
+	return func() { cancel() }, nil
 }

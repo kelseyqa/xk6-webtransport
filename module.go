@@ -1,9 +1,9 @@
+// Package wt adds WebTransport support to k6 as k6/x/webtransport.
 package wt
 
 import (
-	"log"
-
-	"go.k6.io/k6/js/modules"
+	"go.k6.io/k6/v2/js/common"
+	"go.k6.io/k6/v2/js/modules"
 )
 
 func init() {
@@ -18,14 +18,14 @@ var (
 )
 
 func (*RootModule) NewModuleInstance(vu modules.VU) modules.Instance {
-	metrics, err := registerMetrics(vu)
+	m, err := registerMetrics(vu)
 	if err != nil {
-		log.Fatalln(vu.Runtime(), err)
+		common.Throw(vu.Runtime(), err)
 	}
 
-	return &Connection{vu: vu, metrics: metrics}
+	return &Connection{vu: vu, metrics: m}
 }
 
-func (conn *Connection) Exports() modules.Exports {
-	return modules.Exports{Default: conn}
+func (c *Connection) Exports() modules.Exports {
+	return modules.Exports{Default: c}
 }

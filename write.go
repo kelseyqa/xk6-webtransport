@@ -1,50 +1,41 @@
 package wt
 
-import (
-	"log"
-	"time"
+import "time"
 
-	"go.k6.io/k6/metrics"
-)
-
-func (c *Connection) Write(p []byte) {
-	n, err := c.activeStream.Write(p)
-	defer c.logWriteMetrics(n)
+func (c *Connection) Write(p []byte) (int, error) {
+	stop, err := c.beginWrite()
 	if err != nil {
-		log.Println("Write error:", err.Error())
-		if n != len(p) {
-			log.Printf("Wrote n: %d bytes instead of the expected: %d\n", n, len(p))
-		}
+		return 0, err
 	}
+	defer stop()
+
+	start := time.Now()
+	n, err := c.activeStream.Write(p)
+	c.logWriteMetrics(n, err, time.Since(start))
+
+	return n, err
 }
 
-func (c *Connection) logWriteMetrics(n int) {
-	state := c.vu.State()
-	ctx := c.vu.Context()
-	if state == nil || ctx == nil {
+func (c *Connection) CloseWrite() error {
+	if c.activeStream == nil {
+		return errNoActiveStream
+	}
+
+	return c.activeStream.Close()
+}
+
+func (c *Connection) logWriteMetrics(n int, err error, d time.Duration) {
+	c.pushError("write", err)
+
+	if err != nil && n == 0 {
 		return
 	}
 
-	now := time.Now()
-
-	metrics.PushIfNotDone(ctx, state.Samples, metrics.ConnectedSamples{
-		Samples: []metrics.Sample{
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.StreamsWriteCount},
-				Value:      1,
-			},
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.StreamsWriteBytes},
-				Value:      float64(n),
-			},
-			{
-				Time:       now,
-				TimeSeries: metrics.TimeSeries{Metric: c.metrics.StreamsWriteSize},
-				Value:      float64(n),
-			},
-		},
-		Time: now,
-	})
+	c.pushMetrics(
+		metricValue{c.metrics.streamWriteCount, 1},
+		metricValue{c.metrics.streamWriteBytes, float64(n)},
+		metricValue{c.metrics.streamWriteSize, float64(n)},
+		metricValue{c.metrics.streamWriteDuration, millis(d)},
+		c.dataSent(n),
+	)
 }
