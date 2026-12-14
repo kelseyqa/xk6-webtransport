@@ -38,7 +38,7 @@ func (c *Connection) Connect(url string) (bool, error) {
 	_ = c.Close()
 	c.url = url
 
-	var dialer webtransport.Dialer
+	var dialer webtransport.Transport
 	if cfg := state.TLSConfig; cfg != nil {
 		dialer.TLSClientConfig = cfg.Clone()
 	} else {

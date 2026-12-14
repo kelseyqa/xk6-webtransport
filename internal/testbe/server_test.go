@@ -38,7 +38,7 @@ func dial(t *testing.T, srv *Server) *webtransport.Session {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	t.Cleanup(cancel)
 
-	dialer := webtransport.Dialer{TLSClientConfig: srv.TLSClientConfig()}
+	dialer := webtransport.Transport{TLSClientConfig: srv.TLSClientConfig()}
 	rsp, sess, err := dialer.Dial(ctx, srv.URL, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -267,7 +267,7 @@ func echoOnce(srv *Server, payload []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	dialer := webtransport.Dialer{TLSClientConfig: srv.TLSClientConfig()}
+	dialer := webtransport.Transport{TLSClientConfig: srv.TLSClientConfig()}
 
 	rsp, sess, err := dialer.Dial(ctx, srv.URL, nil)
 	if err != nil {
