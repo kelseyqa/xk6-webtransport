@@ -78,6 +78,7 @@ jobs:
           path: dist
           pattern: k6-*
           merge-multiple: true
+          skip-decompress: true
 
       - name: Create checksums
         run: |
