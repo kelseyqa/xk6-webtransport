@@ -106,4 +106,5 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.zip
+          archive: false
           if-no-files-found: error
