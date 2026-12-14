@@ -1,4 +1,4 @@
-name: Test xk6-webtransport
+name: Verify and publish xk6-webtransport
 
 on:
   workflow_call:
