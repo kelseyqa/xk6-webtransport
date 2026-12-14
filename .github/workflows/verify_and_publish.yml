@@ -1,0 +1,110 @@
+name: Verify and publish xk6-webtransport
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  test:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run prettier
+        uses: creyD/prettier_action@v4.6
+        with:
+          dry: True
+
+      - name: Lint code issues
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.13
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build k6 with xk6-webtransport
+        run: |
+          go install go.k6.io/xk6/cmd/xk6@latest
+          xk6 build v2.4.0 --with github.com/kelseyqa/xk6-webtransport=.
+
+      - name: Smoke test against the test backend
+        run: |
+          go build -o testserver ./cmd/testserver
+          TESTBE_PORT=8443 ./testserver &
+          server_pid=$!
+          trap 'kill $server_pid' EXIT
+          sleep 10
+          ./k6 run --insecure-skip-tls-verify -e WT_URL=https://127.0.0.1:8443/webtransport examples/smoke.js
+
+  artifacts:
+    name: Package ${{ matrix.os }}/${{ matrix.arch }}
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, darwin, windows]
+        arch: [amd64, arm64]
+    env:
+      TARGET_OS: ${{ matrix.os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+
+      - name: Build and package k6
+        run: |
+          go install go.k6.io/xk6/cmd/xk6@v1.5.1
+
+          name="k6-${TARGET_OS}-${TARGET_ARCH}"
+          binary="k6"
+          if [[ "${TARGET_OS}" == "windows" ]]; then
+            binary="k6.exe"
+          fi
+
+          mkdir -p "dist/${name}"
+          xk6 build v2.4.0 \
+            --with "$(go list -m)=." \
+            --os "${TARGET_OS}" \
+            --arch "${TARGET_ARCH}" \
+            --cgo=0 \
+            --output "dist/${name}/${binary}"
+          cp LICENSE README.md "dist/${name}/"
+
+          cd dist
+          if [[ "${TARGET_OS}" == "windows" ]]; then
+            zip -r "${name}.zip" "${name}"
+          else
+            tar -czf "${name}.tar.gz" "${name}"
+          fi
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: prebuilt-k6-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          archive: false
+          if-no-files-found: error
