@@ -36,7 +36,7 @@ jobs:
         run: |
           go install go.k6.io/xk6/cmd/xk6@v1.5.1
 
-          name="prebuilt-k6-${TARGET_OS}-${TARGET_ARCH}"
+          name="k6-${TARGET_OS}-${TARGET_ARCH}"
           binary="k6"
           if [[ "${TARGET_OS}" == "windows" ]]; then
             binary="k6.exe"
@@ -61,7 +61,7 @@ jobs:
       - name: Upload archive
         uses: actions/upload-artifact@v7
         with:
-          path: dist/prebuilt-k6-${{ matrix.os }}-${{ matrix.arch }}.*
+          path: dist/k6-${{ matrix.os }}-${{ matrix.arch }}.*
           archive: false
           if-no-files-found: error
 

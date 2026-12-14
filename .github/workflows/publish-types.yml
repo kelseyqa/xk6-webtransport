@@ -1,4 +1,4 @@
-name: publish xk6-webtransport types
+name: Publish xk6-webtransport types
 on:
   push:
     tags: ["v*"]
