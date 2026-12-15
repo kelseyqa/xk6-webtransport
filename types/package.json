@@ -1,6 +1,6 @@
 {
   "name": "@kelseyqa/xk6-webtransport-types",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "description": "TypeScript types for xk6-webtransport",
   "types": "index.d.ts",
   "files": ["index.d.ts", "LICENSE"],
