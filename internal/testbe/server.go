@@ -72,10 +72,11 @@ func NewServerOnPort(port int) (*Server, error) {
 	mux.HandleFunc(path, s.handle)
 
 	s.wt = &webtransport.Server{
-		H3: http3.Server{
+		H3: &http3.Server{
 			TLSConfig: &tls.Config{
 				Certificates: []tls.Certificate{cert},
 				MinVersion:   tls.VersionTLS13,
+				NextProtos:   []string{http3.NextProtoH3},
 			},
 			EnableDatagrams: true,
 			Handler:         mux,
