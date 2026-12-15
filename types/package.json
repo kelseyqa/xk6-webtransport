@@ -3,11 +3,25 @@
   "version": "0.3.0",
   "description": "TypeScript types for xk6-webtransport",
   "types": "index.d.ts",
-  "files": ["index.d.ts"],
+  "files": ["index.d.ts", "LICENSE"],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kelseyqa/xk6-webtransport.git",
     "directory": "types"
-  }
+  },
+  "keywords": [
+    "k6",
+    "xk6",
+    "webtransport",
+    "typescript",
+    "types",
+    "load-testing",
+    "performance-testing",
+    "grafana-k6",
+    "quic",
+    "datagram",
+    "stream",
+    "http3"
+  ]
 }
